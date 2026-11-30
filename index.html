@@ -22,28 +22,74 @@
       }
 
       .stage {
+        position: relative;
         min-height: 100vh;
         width: 100%;
         display: flex;
         flex-direction: column;
         align-items: center;
-        justify-content: space-between;
-        padding: 40px 24px 32px;
+        justify-content: center;
+        padding: 24px;
         background:
-          radial-gradient(ellipse at 50% 44%, rgba(255, 255, 255, 0.085), transparent 58%),
+          radial-gradient(ellipse at 50% 50%, rgba(255, 255, 255, 0.085), transparent 60%),
           #000000;
       }
 
-      .spacer {
-        height: 16px;
+      /* Waktu berjalan besar tepat di belakang tulisan "She said yes" */
+      .bg-timer {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        pointer-events: none;
+        user-select: none;
+        z-index: 1;
+        padding: 16px;
+        text-align: center;
       }
 
+      .bg-clock {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: clamp(2.1rem, 11vw, 7.5rem);
+        font-weight: 700;
+        letter-spacing: 0.04em;
+        line-height: 1;
+        color: rgba(255, 255, 255, 0.085);
+        white-space: nowrap;
+        animation: timerPulse 4s ease-in-out infinite;
+      }
+
+      .bg-sub {
+        margin-top: 14px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: clamp(0.65rem, 2.2vw, 0.85rem);
+        letter-spacing: 0.28em;
+        text-transform: uppercase;
+        color: rgba(255, 255, 255, 0.16);
+      }
+
+      @keyframes timerPulse {
+        0%, 100% {
+          opacity: 0.85;
+          transform: scale(1);
+        }
+        50% {
+          opacity: 1;
+          transform: scale(1.015);
+        }
+      }
+
+      /* Tulisan utama di lapisan depan */
       .hero {
+        position: relative;
+        z-index: 2;
         display: flex;
         flex-direction: column;
         align-items: center;
         text-align: center;
-        gap: 18px;
+        gap: 16px;
         animation: heroIn 0.85s cubic-bezier(0.22, 1, 0.36, 1) both;
       }
 
@@ -75,20 +121,25 @@
         color: #ffffff;
         cursor: pointer;
         user-select: none;
-        text-shadow: 0 0 32px rgba(255, 255, 255, 0.18);
+        text-shadow:
+          0 4px 24px rgba(0, 0, 0, 0.9),
+          0 0 32px rgba(255, 255, 255, 0.22);
         animation: subtleFloat 4.5s ease-in-out infinite;
-        transition: text-shadow 0.35s ease, transform 0.25s ease, filter 0.35s ease;
+        transition: text-shadow 0.35s ease, filter 0.35s ease;
       }
 
       h1:hover {
-        text-shadow: 0 0 44px rgba(255, 255, 255, 0.35);
+        text-shadow:
+          0 4px 24px rgba(0, 0, 0, 0.9),
+          0 0 44px rgba(255, 255, 255, 0.4);
       }
 
       h1.active-glow {
         filter: brightness(1.08);
         text-shadow:
-          0 0 28px rgba(255, 255, 255, 0.6),
-          0 0 72px rgba(255, 255, 255, 0.25);
+          0 4px 24px rgba(0, 0, 0, 0.9),
+          0 0 28px rgba(255, 255, 255, 0.65),
+          0 0 72px rgba(255, 255, 255, 0.28);
       }
 
       .rule {
@@ -97,7 +148,7 @@
         background: linear-gradient(
           90deg,
           transparent,
-          rgba(255, 255, 255, 0.55),
+          rgba(255, 255, 255, 0.6),
           transparent
         );
         animation: rulePulse 3.5s ease-in-out infinite;
@@ -109,57 +160,29 @@
           opacity: 0.65;
         }
         50% {
-          width: 84px;
+          width: 88px;
           opacity: 1;
         }
-      }
-
-      .bottom-counter {
-        width: 100%;
-        max-width: 420px;
-        border-top: 1px solid #1f1f1f;
-        padding-top: 18px;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        gap: 6px;
-        text-align: center;
-        animation: heroIn 0.95s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
-      }
-
-      .since-label {
-        font-size: 11px;
-        letter-spacing: 0.18em;
-        text-transform: uppercase;
-        color: #737373;
-      }
-
-      .clock {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: clamp(0.95rem, 3.8vw, 1.15rem);
-        font-weight: 500;
-        letter-spacing: 0.08em;
-        color: #e5e5e5;
       }
     </style>
   </head>
   <body>
     <main class="stage">
-      <div class="spacer" aria-hidden="true"></div>
+      <!-- Lapisan Belakang: Waktu berjalan besar -->
+      <div class="bg-timer" aria-hidden="true">
+        <div class="bg-clock" id="elapsed-clock">0d 00:00:00</div>
+        <div class="bg-sub">Since Nov 30, 2026 • 22:16</div>
+      </div>
 
+      <!-- Lapisan Depan: Tulisan Utama -->
       <section class="hero">
         <h1 id="title" title="Click">She said yes</h1>
         <div class="rule" aria-hidden="true"></div>
       </section>
-
-      <footer class="bottom-counter" aria-live="polite">
-        <div class="since-label">Since Nov 30, 2026 • 22:16</div>
-        <div class="clock" id="elapsed-clock">0d 00:00:00</div>
-      </footer>
     </main>
 
     <script>
-      // 30 November 2026 pukul 22:16:00 (bulan ke-10 pada index JS 0-11)
+      // 30 November 2026 pukul 22:16:00 (bulan 10 = November pada index JS 0-11)
       const startDate = new Date(2026, 10, 30, 22, 16, 0);
       const clockEl = document.getElementById("elapsed-clock");
       const titleEl = document.getElementById("title");
