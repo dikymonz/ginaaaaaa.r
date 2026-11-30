@@ -1,7 +1,4 @@
-// Pemutar lagu utama (MP3 Bruno Major) dengan pembacaan durasi & sisa waktu lagu
-// serta fallback melodi piano/synth lembut jika file MP3 belum tersedia
-
-class RomanticAudioController {
+class AudioController {
   constructor() {
     this.audio = null;
     this.audioCtx = null;
@@ -9,31 +6,31 @@ class RomanticAudioController {
     this.synthTimer = null;
     this.synthStartTime = null;
     this.fallbackDuration = 235;
-    this.mode = 'idle'; // 'mp3' | 'synth' | 'idle'
+    this.volume = 0.3;
+    this.mode = 'idle';
   }
 
-  async playSong(src, fallbackDurationSeconds = 235, onFallbackUsed) {
+  async play(src, volume = 0.3, fallbackDurationSeconds = 235, onFallback) {
+    this.volume = volume;
     this.fallbackDuration = fallbackDurationSeconds;
 
     try {
       if (!this.audio) {
         this.audio = new Audio(src);
         this.audio.loop = false;
-        this.audio.volume = 0.3; // Volume 30%
       }
-
+      this.audio.volume = this.volume;
       await this.audio.play();
       this.mode = 'mp3';
-      return { mode: 'mp3' };
-    } catch (err) {
+      return 'mp3';
+    } catch {
       this.mode = 'synth';
-      if (onFallbackUsed) onFallbackUsed();
-      this.playRomanticSynth();
-      return { mode: 'synth' };
+      if (onFallback) onFallback();
+      this.playSynth();
+      return 'synth';
     }
   }
 
-  // Mengembalikan { currentTime, duration, remaining, ready }
   getProgress() {
     if (this.mode === 'mp3' && this.audio) {
       const duration = this.audio.duration;
@@ -51,19 +48,18 @@ class RomanticAudioController {
 
     if (this.mode === 'synth' && this.synthStartTime) {
       const elapsed = (Date.now() - this.synthStartTime) / 1000;
-      const duration = this.fallbackDuration;
       return {
         ready: true,
-        currentTime: Math.min(elapsed, duration),
-        duration,
-        remaining: Math.max(0, duration - elapsed),
+        currentTime: Math.min(elapsed, this.fallbackDuration),
+        duration: this.fallbackDuration,
+        remaining: Math.max(0, this.fallbackDuration - elapsed),
       };
     }
 
     return { ready: false, currentTime: 0, duration: 0, remaining: Infinity };
   }
 
-  playRomanticSynth() {
+  playSynth() {
     if (this.isPlayingSynth) return;
     const AudioContext = window.AudioContext || window.webkitAudioContext;
     if (!AudioContext) return;
@@ -73,13 +69,14 @@ class RomanticAudioController {
     this.synthStartTime = Date.now();
 
     const chords = [
-      [174.61, 220.00, 261.63, 329.63], // Fmaj7
-      [164.81, 196.00, 246.94, 293.66], // Em7
-      [146.83, 174.61, 220.00, 261.63], // Dm7
-      [130.81, 164.81, 196.00, 246.94], // Cmaj7
+      [174.61, 220.00, 261.63, 329.63],
+      [164.81, 196.00, 246.94, 293.66],
+      [146.83, 174.61, 220.00, 261.63],
+      [130.81, 164.81, 196.00, 246.94],
     ];
 
     let step = 0;
+    const peakGain = 0.05 * this.volume;
 
     const triggerChord = () => {
       if (!this.isPlayingSynth || !this.audioCtx) return;
@@ -94,7 +91,7 @@ class RomanticAudioController {
         osc.frequency.setValueAtTime(freq, now + idx * 0.16);
 
         gain.gain.setValueAtTime(0.0001, now + idx * 0.16);
-        gain.gain.exponentialRampToValueAtTime(0.015, now + idx * 0.16 + 0.4); // 30% dari 0.05
+        gain.gain.exponentialRampToValueAtTime(Math.max(0.001, peakGain), now + idx * 0.16 + 0.4);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.1);
 
         osc.connect(gain);
@@ -129,4 +126,4 @@ class RomanticAudioController {
   }
 }
 
-export const romanticPlayer = new RomanticAudioController();
+export const audioPlayer = new AudioController();
