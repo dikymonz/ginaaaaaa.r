@@ -1,0 +1,4 @@
+Letakkan file MP3 lagu Bruno Major di folder ini dengan nama:
+the-most-beautiful-thing.mp3
+
+Sehingga path-nya menjadi: public/music/the-most-beautiful-thing.mp3
