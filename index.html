@@ -1,15 +1,327 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>She said yes</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html,
+      body {
+        height: 100%;
+        background-color: #000000;
+        color: #ffffff;
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .wrap {
+        min-height: 100vh;
+        width: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+
+      .box {
+        width: 100%;
+        max-width: 380px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        gap: 32px;
+      }
+
+      h1 {
+        font-size: clamp(2.25rem, 6vw, 3rem);
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        color: #ffffff;
+      }
+
+      .player {
+        width: 100%;
+        border: 1px solid #262626;
+        background-color: #0a0a0a;
+        border-radius: 12px;
+        padding: 16px;
+        text-align: left;
+      }
+
+      .player-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+
+      .meta {
+        min-width: 0;
+      }
+
+      .title {
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: #ffffff;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .artist {
+        font-size: 0.75rem;
+        color: #a3a3a3;
+        margin-top: 2px;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .btn {
+        width: 40px;
+        height: 40px;
+        border-radius: 9999px;
+        border: none;
+        background-color: #ffffff;
+        color: #000000;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        cursor: pointer;
+        flex-shrink: 0;
+        transition: background-color 0.2s ease, transform 0.1s ease;
+      }
+
+      .btn:hover {
+        background-color: #e5e5e5;
+      }
+
+      .btn:active {
+        transform: scale(0.96);
+      }
+
+      .progress-wrap {
+        margin-top: 14px;
+      }
+
+      .bar {
+        width: 100%;
+        height: 4px;
+        background-color: #262626;
+        border-radius: 9999px;
+        overflow: hidden;
+      }
+
+      .bar-fill {
+        height: 100%;
+        width: 0%;
+        background-color: #ffffff;
+        transition: width 0.25s linear;
+      }
+
+      .time {
+        margin-top: 6px;
+        display: flex;
+        justify-content: space-between;
+        font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+        font-size: 11px;
+        color: #a3a3a3;
+      }
+    </style>
   </head>
-  <body class="bg-zinc-950 text-zinc-100 antialiased selection:bg-zinc-800 selection:text-white">
-    <div id="root"></div>
-    <script type="module" src="/src/main.jsx"></script>
+  <body>
+    <main class="wrap">
+      <div class="box">
+        <h1 id="headline">She said yes</h1>
+
+        <div class="player">
+          <div class="player-top">
+            <div class="meta">
+              <div class="title" id="song-title">The Most Beautiful Thing</div>
+              <div class="artist" id="song-artist">Bruno Major</div>
+            </div>
+
+            <button class="btn" id="toggle-btn" type="button" aria-label="Play">
+              <svg id="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+                <path d="M8 5v14l11-7z" />
+              </svg>
+              <svg id="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display: none;">
+                <path d="M6 5h4v14H6zm8 0h4v14h-4z" />
+              </svg>
+            </button>
+          </div>
+
+          <div class="progress-wrap">
+            <div class="bar">
+              <div class="bar-fill" id="bar-fill"></div>
+            </div>
+            <div class="time">
+              <span id="cur-time">00:00</span>
+              <span id="dur-time">00:00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <script>
+      const AUDIO_SRC = "./music/the-most-beautiful-thing.mp3";
+      const VOLUME = 0.3;
+      const FALLBACK_DURATION = 235;
+
+      const toggleBtn = document.getElementById("toggle-btn");
+      const iconPlay = document.getElementById("icon-play");
+      const iconPause = document.getElementById("icon-pause");
+      const barFill = document.getElementById("bar-fill");
+      const curTimeEl = document.getElementById("cur-time");
+      const durTimeEl = document.getElementById("dur-time");
+
+      let audio = null;
+      let audioCtx = null;
+      let synthTimer = null;
+      let synthStart = null;
+      let uiTimer = null;
+      let isPlaying = false;
+      let mode = "idle"; // "mp3" | "synth" | "idle"
+
+      function formatClock(sec) {
+        if (!Number.isFinite(sec) || sec < 0) return "00:00";
+        const m = Math.floor(sec / 60);
+        const s = Math.floor(sec % 60);
+        return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+      }
+
+      function setPlayIcon(playing) {
+        iconPlay.style.display = playing ? "none" : "block";
+        iconPause.style.display = playing ? "block" : "none";
+        toggleBtn.setAttribute("aria-label", playing ? "Pause" : "Play");
+      }
+
+      function playSynth() {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContext) return;
+
+        audioCtx = new AudioContext();
+        synthStart = Date.now();
+        mode = "synth";
+
+        const chords = [
+          [174.61, 220.00, 261.63, 329.63],
+          [164.81, 196.00, 246.94, 293.66],
+          [146.83, 174.61, 220.00, 261.63],
+          [130.81, 164.81, 196.00, 246.94],
+        ];
+
+        let step = 0;
+        const peakGain = Math.max(0.001, 0.05 * VOLUME);
+
+        const triggerChord = () => {
+          if (!audioCtx || mode !== "synth") return;
+          const now = audioCtx.currentTime;
+          const freqs = chords[step % chords.length];
+
+          freqs.forEach((freq, idx) => {
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = idx % 2 === 0 ? "sine" : "triangle";
+            osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+
+            gain.gain.setValueAtTime(0.0001, now + idx * 0.16);
+            gain.gain.exponentialRampToValueAtTime(peakGain, now + idx * 0.16 + 0.4);
+            gain.gain.exponentialRampToValueAtTime(0.0001, now + 3.1);
+
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(now + idx * 0.16);
+            osc.stop(now + 3.2);
+          });
+
+          step += 1;
+        };
+
+        triggerChord();
+        synthTimer = setInterval(triggerChord, 2900);
+      }
+
+      function stopAll() {
+        isPlaying = false;
+        setPlayIcon(false);
+        clearInterval(uiTimer);
+        uiTimer = null;
+
+        if (audio) {
+          audio.pause();
+          audio.currentTime = 0;
+        }
+        if (synthTimer) {
+          clearInterval(synthTimer);
+          synthTimer = null;
+        }
+        if (audioCtx) {
+          audioCtx.close().catch(() => {});
+          audioCtx = null;
+        }
+        mode = "idle";
+      }
+
+      function updateProgressUI() {
+        let current = 0;
+        let duration = 0;
+
+        if (mode === "mp3" && audio && Number.isFinite(audio.duration) && audio.duration > 0) {
+          current = audio.currentTime;
+          duration = audio.duration;
+          if (duration - current <= 0.25) {
+            stopAll();
+            return;
+          }
+        } else if (mode === "synth" && synthStart) {
+          current = Math.min((Date.now() - synthStart) / 1000, FALLBACK_DURATION);
+          duration = FALLBACK_DURATION;
+          if (current >= FALLBACK_DURATION) {
+            stopAll();
+            return;
+          }
+        }
+
+        curTimeEl.textContent = formatClock(current);
+        durTimeEl.textContent = formatClock(duration);
+        const pct = duration > 0 ? Math.min(100, (current / duration) * 100) : 0;
+        barFill.style.width = `${pct}%`;
+      }
+
+      toggleBtn.addEventListener("click", async () => {
+        if (isPlaying) {
+          stopAll();
+          return;
+        }
+
+        isPlaying = true;
+        setPlayIcon(true);
+
+        try {
+          if (!audio) {
+            audio = new Audio(AUDIO_SRC);
+            audio.loop = false;
+          }
+          audio.volume = VOLUME;
+          await audio.play();
+          mode = "mp3";
+        } catch {
+          playSynth();
+        }
+
+        uiTimer = setInterval(updateProgressUI, 250);
+        updateProgressUI();
+      });
+    </script>
   </body>
 </html>
